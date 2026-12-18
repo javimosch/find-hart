@@ -1,4 +1,4 @@
-func version() (v) { v = "0.2.0" }
+func version() (v) { v = "0.2.1" }
 
 type Shown struct {
     url    string
@@ -111,10 +111,15 @@ func handle(req, token) (res) {
     return not_found()
 }
 
-func accept_loop(server, token) {
+// The per-launch token is a global: a closure that captured a local string and was
+// passed to `go` in a loop crashed intermittently (heap corruption in machin's
+// goroutine-spawn copy of captured strings).
+var g_token = ""
+
+func accept_loop(server) {
     for {
         conn := accept(server)
-        go machweb_conn(conn, func(req) { return handle(req, token) })
+        go machweb_conn(conn, func(req) { return handle(req, g_token) })
     }
 }
 
@@ -166,7 +171,8 @@ func main() {
     }
     if server < 0 { exit(1) }
     write_file(cache_dir() + "/syncing", "")
-    go accept_loop(server, token)
+    g_token = token
+    go accept_loop(server)
     go run_sync()
     url := "http://127.0.0.1:" + str(port) + "/?t=" + token
     if len(args()) > 1 { url = url + "&q=" + url_encode(args()[1]) }
