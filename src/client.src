@@ -1,0 +1,64 @@
+// The result list, compiled to wasm.
+
+type Note struct {
+    inst string
+    note string
+}
+
+type Hit struct {
+    inst     string
+    id       string
+    title    string
+    vis      string
+    when     int
+    count    int
+    body     int
+    snippets []string
+    url      string
+    get      string
+}
+
+type Reply struct {
+    error   string
+    syncing bool
+    total   int
+    notes   []Note
+    hits    []Hit
+}
+
+func esc(s) (e) {
+    e = replace(replace(replace(replace(s, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"), "\"", "&quot;")
+}
+
+func card(h) (s) {
+    s = "<article><header><b class=\"" + esc(h.vis) + "\">" + esc(h.vis) + "</b><time data-ts=\"" + str(h.when) + "\"></time>"
+    s = s + "<code class=\"dir\">" + esc(h.inst) + " · " + esc(h.id) + "</code>"
+    if h.count > 0 { s = s + "<span class=\"n\">" + str(h.count) + " matches</span>" }
+    s = s + "</header><h2>" + esc(h.title) + "</h2>"
+    if h.body == 0 { s = s + "<p class=\"snip\">Title only: no key to read this page.</p>" }
+    for _, line := range h.snippets { s = s + "<p class=\"snip\">" + esc(line) + "</p>" }
+    s = s + "<footer><code class=\"cmd\">" + esc(h.url) + "</code><button data-open=\"" + esc(h.url) + "\">Open</button><button data-copy=\"" + esc(h.url) + "\">Copy URL</button><button data-copy=\"" + esc(h.get) + "\">Copy hart get</button></footer></article>"
+}
+
+export func alloc_export(n) (p) { p = alloc(n) }
+
+export func render(p) {
+    body := ptr_str(p)
+    free(p)
+    r := parse(body, Reply{})
+    status := str(r.total) + " artifacts"
+    if r.total > len(r.hits) { status = status + ", newest " + str(len(r.hits)) + " shown" }
+    if r.syncing { status = status + " — syncing, results still filling in…" }
+    if r.error != "" { status = "Invalid search: " + r.error }
+    for _, n := range r.notes { status = status + " · " + n.inst + ": " + n.note }
+    out := ""
+    for _, h := range r.hits { out = out + card(h) }
+    ui_set("status", esc(status))
+    ui_set("results", out)
+    ui_done(r.syncing)
+}
+
+extern "env" {
+    fn ui_set(string, string)
+    fn ui_done(bool)
+}

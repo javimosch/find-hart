@@ -1,0 +1,74 @@
+// Instances and the credentials each one gets. A key is only ever sent to the
+// instance it was configured for.
+
+type Key struct {
+    owner string
+    key   string
+}
+
+type Instance struct {
+    url   string
+    admin string
+    keys  []Key
+}
+
+type Config struct {
+    instances []Instance
+}
+
+func home() (h) { h = env("HOME") }
+
+func conf_path() (p) { p = home() + "/.config/find-hart/config.json" }
+
+func cache_dir() (d) { d = home() + "/.cache/find-hart" }
+
+func trim_url(u) (s) {
+    s = trim(u)
+    for has_suffix(s, "/") { s = substr(s, 0, len(s) - 1) }
+}
+
+// Credentials travel only over https, or to this machine.
+func safe_url(u) (ok) {
+    ok = has_prefix(u, "https://") || has_prefix(u, "http://127.0.0.1") || has_prefix(u, "http://localhost")
+}
+
+func load_config() (c) {
+    raw := read_file(conf_path())
+    if raw == "" {
+        c = Config{instances: []Instance{Instance{url: "https://hart.intrane.fr", admin: "", keys: []Key{}}}}
+        return
+    }
+    c = parse(raw, Config{})
+}
+
+func save_config(c) {
+    write_file(conf_path() + ".tmp", json(c))
+    system("chmod 600 '" + conf_path() + ".tmp'")
+    rename(conf_path() + ".tmp", conf_path())
+}
+
+// The owner keys the hart CLI already holds apply to its HART_URL, nothing else.
+func cli_keys(url) (keys) {
+    keys = []Key{}
+    cli_url := "https://hart.intrane.fr"
+    found := []Key{}
+    for _, line := range split(read_file(home() + "/.hart/config"), "\n") {
+        eq := index(line, "=")
+        if eq < 1 { continue }
+        name := trim(substr(line, 0, eq))
+        value := replace(replace(trim(substr(line, eq + 1, len(line))), "\"", ""), "'", "")
+        if name == "HART_URL" { cli_url = trim_url(value) }
+        if has_prefix(name, "HART_OWNER_KEY_") {
+            // owner slugs have hyphens; variable names carry them as '_'
+            found = append(found, Key{owner: replace(substr(name, 15, len(name)), "_", "-"), key: value})
+        }
+    }
+    if cli_url == url { keys = found }
+}
+
+// Every owner key for an instance: typed in the app first, then the CLI's.
+func keys_for(inst) (m) {
+    m = make(map[string]string)
+    for _, k := range cli_keys(inst.url) { m[k.owner] = k.key }
+    for _, k := range inst.keys { m[k.owner] = k.key }
+}

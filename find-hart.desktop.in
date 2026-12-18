@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Find hart
+Comment=Search hart artifacts across instances
+Exec=@BIN@
+Icon=@ICON@
+Terminal=false
+Categories=Development;Utility;
+StartupWMClass=find-hart

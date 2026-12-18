@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Find hart</title>
+<style>
+:root{color-scheme:dark;--bg:#111418;--card:#1a1f26;--line:#2a313b;--mut:#8b95a3;--fg:#e6e9ee;--acc:#6ea8fe}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif}
+nav{position:sticky;top:0;background:var(--bg);padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+input{flex:1;min-width:220px}input:focus{outline:2px solid var(--acc)}button{cursor:pointer}
+#status{width:100%;color:var(--mut);font-size:12px}main{padding:8px 16px 24px}
+article{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:8px}
+header{display:flex;gap:10px;align-items:baseline;color:var(--mut);font-size:12px}
+b.claude{color:#e59a6f}b.devin{color:#6fd3b0}.dir{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+h2{font-size:14px;margin:4px 0;font-weight:600}.snip{margin:2px 0;color:var(--mut);font-size:12px;overflow-wrap:anywhere}
+mark{background:#665c1e;color:#fff;border-radius:2px}
+footer{display:flex;gap:8px;align-items:center;margin-top:8px}
+.cmd{flex:1;background:var(--bg);border-radius:6px;padding:6px 8px;font-size:12px;overflow-wrap:anywhere;user-select:all}
+#panel{padding:8px 16px;border-bottom:1px solid var(--line)}#add{display:flex;gap:8px;flex-wrap:wrap}
+textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 10px;width:100%;order:3}
+#list{list-style:none;padding:0}#list li{display:flex;gap:10px;margin:4px 0;align-items:center}#list span{color:var(--mut);flex:1}
+b.public{color:#6fd3b0}b.unlisted{color:#e5c36f}b.private,b.team{color:#e59a6f}
+</style></head><body>
+<nav>
+  <input id="q" placeholder="Regex to find (case-insensitive) — empty shows recently updated" autofocus spellcheck="false">
+  <select id="inst"><option value="">All instances</option></select>
+  <select id="vis"><option value="">Any visibility</option><option>public</option><option>unlisted</option><option>private</option><option>team</option></select>
+  <button id="refresh">Refresh</button>
+  <button id="manage">Instances</button>
+  <div id="status">Loading…</div>
+</nav>
+<section id="panel" hidden>
+  <ul id="list"></ul>
+  <form id="add">
+    <input name="url" placeholder="https://hart.example.com" required>
+    <input name="admin" type="password" placeholder="Admin token (optional)">
+    <textarea name="keys" rows="3" placeholder="Owner keys, one owner=key per line (optional). Keys from ~/.hart/config are used automatically."></textarea>
+    <button>Add or update</button>
+  </form>
+</section>
+<main id="results"></main>
+<script src="/host.js"></script>
+</body></html>

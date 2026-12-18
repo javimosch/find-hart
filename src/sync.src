@@ -1,0 +1,210 @@
+// Mirror the text of every artifact we are allowed to list.
+
+type Doc struct {
+    id          string
+    owner       string
+    name        string
+    title       string
+    description string
+    visibility  string
+    updated     int
+}
+
+type Listing struct {
+    count     int
+    artifacts []Doc
+}
+
+type Skills struct {
+    skills []Doc
+}
+
+type OwnerName struct {
+    owner string
+}
+
+type Owners struct {
+    owners []OwnerName
+}
+
+type Body struct {
+    html string
+}
+
+type Seen struct {
+    id      string
+    updated int
+    body    int
+}
+
+func open_index() (db) {
+    db = sqlite_open(cache_dir() + "/index.db")
+    sqlite_exec(db, "PRAGMA busy_timeout=5000")
+    sqlite_exec(db, "PRAGMA journal_mode=WAL")
+    sqlite_exec(db, "CREATE TABLE IF NOT EXISTS d(inst TEXT, id TEXT, title TEXT, vis TEXT, updated INTEGER, body INTEGER, PRIMARY KEY(inst,id))")
+    sqlite_exec(db, "CREATE TABLE IF NOT EXISTS st(inst TEXT PRIMARY KEY, note TEXT)")
+}
+
+func text_name(inst, id) (n) { n = substr(sha256(inst + " " + id), 0, 32) }
+
+func text_path(inst, id) (p) { p = cache_dir() + "/text/" + text_name(inst, id) + ".txt" }
+
+// Visible text of a page: drop tags, scripts and styles.
+func page_text(html) (t) {
+    out := []string{}
+    skip := false
+    n := 0
+    for _, part := range split(html, "<") {
+        n = n + 1
+        if n == 1 {
+            out = append(out, part)
+            continue
+        }
+        gt := index(part, ">")
+        if gt < 0 { continue }
+        tag := to_lower(substr(part, 0, 7))
+        if has_prefix(tag, "script") || has_prefix(tag, "style") { skip = true }
+        if has_prefix(tag, "/script") || has_prefix(tag, "/style") { skip = false }
+        if !skip {
+            rest := trim(substr(part, gt + 1, len(part)))
+            if rest != "" { out = append(out, rest) }
+        }
+    }
+    t = join(out, "\n")
+    t = replace(replace(replace(replace(replace(t, "&lt;", "<"), "&gt;", ">"), "&quot;", "\""), "&#39;", "'"), "&amp;", "&")
+}
+
+func cred_headers(inst, creds, owner) (h) {
+    h = []string{}
+    if !safe_url(inst.url) { return }
+    if inst.admin != "" { h = append(h, "authorization: Bearer " + inst.admin) }
+    if owner != "" && has(creds, owner) { h = append(h, "x-hart-owner-key: " + creds[owner]) }
+}
+
+// GET with a reason on failure ("" = fine).
+func fetch(url, headers) (body, why) {
+    why = ""
+    status, resp, err := http_request("GET", url, headers, "")
+    body = resp
+    if err != "" { why = "cannot reach (" + err + ")" }
+    if err == "" && status != 200 { why = "HTTP " + str(status) }
+}
+
+func add_docs(found, docs) {
+    for _, d := range docs { found[d.id] = d }
+}
+
+func sync_instance(db, inst) {
+    creds := keys_for(inst)
+    found := make(map[string]Doc)
+    notes := []string{}
+    complete := true
+    // public artifacts (with an admin token: the newest 1000 of everything)
+    body, why := fetch(inst.url + "/v1/search?limit=1000", cred_headers(inst, creds, ""))
+    if why != "" {
+        notes = append(notes, why)
+        complete = false
+    } else {
+        listing := parse(body, Listing{})
+        add_docs(found, listing.artifacts)
+        if listing.count >= 1000 { complete = false }
+    }
+    owners := make(map[string]int)
+    for _, o := range keys(creds) { owners[o] = 1 }
+    if inst.admin != "" && why == "" {
+        abody, awhy := fetch(inst.url + "/v1/admin/owners", cred_headers(inst, creds, ""))
+        if awhy != "" {
+            notes = append(notes, "admin token refused: " + awhy)
+            complete = false
+        } else {
+            all := parse(abody, Owners{})
+            for _, an := range all.owners {
+                if an.owner != "" { owners[an.owner] = 1 }
+            }
+            complete = true
+        }
+    }
+    if found_any(why) {
+        for _, o := range keys(owners) {
+            sbody, swhy := fetch(inst.url + "/v1/skills/" + url_encode(o), cred_headers(inst, creds, o))
+            if swhy != "" {
+                notes = append(notes, "owner " + o + ": " + swhy)
+                complete = false
+                continue
+            }
+            sk := parse(sbody, Skills{})
+            add_docs(found, sk.skills)
+        }
+    }
+
+    seen := make(map[string]Seen)
+    for _, s := range parse(sqlite_query(db, "SELECT id, updated, body FROM d WHERE inst=?", []string{inst.url}), []Seen{}) {
+        seen[s.id] = s
+    }
+    done := 0
+    for _, id := range keys(found) {
+        d := found[id]
+        may := inst.admin != "" || has(creds, d.owner)
+        if has(seen, id) && seen[id].updated == d.updated && (seen[id].body == 1 || !may) { continue }
+        arena { sync_doc(db, inst, creds, d) }
+        done = done + 1
+        if done % 25 == 0 { set_note(db, inst.url, "fetching… " + str(done)) }
+    }
+    if complete {
+        for _, id := range keys(seen) {
+            if !has(found, id) {
+                sqlite_exec(db, "DELETE FROM d WHERE inst=? AND id=?", []string{inst.url, id})
+                system("rm -f '" + text_path(inst.url, id) + "'")
+            }
+        }
+    }
+    note := ""
+    if len(notes) > 0 { note = notes[0] }
+    if len(notes) > 1 { note = note + " (+" + str(len(notes) - 1) + " more)" }
+    set_note(db, inst.url, note)
+}
+
+func found_any(why) (ok) { ok = why == "" }
+
+func set_note(db, url, note) {
+    sqlite_exec(db, "INSERT OR REPLACE INTO st VALUES(?,?)", []string{url, note})
+}
+
+// A page we may list but not read is still findable by title.
+func sync_doc(db, inst, creds, d) {
+    text := ""
+    got := 0
+    status, resp, err := http_request("GET", inst.url + "/v1/artifacts/" + d.id + "/html", cred_headers(inst, creds, d.owner), "")
+    if err != "" || status == 429 || status >= 500 { return }
+    if status == 200 {
+        b := parse(resp, Body{})
+        text = page_text(b.html)
+        got = 1
+    }
+    write_file(text_path(inst.url, d.id), d.title + "\n" + d.id + "\n" + d.description + "\n" + text)
+    sqlite_exec(db, "INSERT OR REPLACE INTO d VALUES(?,?,?,?,?,?)", []string{inst.url, d.id, d.title, d.visibility, str(d.updated), str(got)})
+}
+
+// Removing an instance removes what was copied from it.
+func drop_stale_instances(db, c) {
+    live := make(map[string]int)
+    for _, i := range c.instances { live[i.url] = 1 }
+    for _, row := range parse(sqlite_query(db, "SELECT inst AS url FROM d UNION SELECT inst FROM st"), []Instance{}) {
+        if has(live, row.url) { continue }
+        for _, s := range parse(sqlite_query(db, "SELECT id FROM d WHERE inst=?", []string{row.url}), []Seen{}) {
+            system("rm -f '" + text_path(row.url, s.id) + "'")
+        }
+        sqlite_exec(db, "DELETE FROM d WHERE inst=?", []string{row.url})
+        sqlite_exec(db, "DELETE FROM st WHERE inst=?", []string{row.url})
+    }
+}
+
+func run_sync() {
+    write_file(cache_dir() + "/syncing", "1")
+    db := open_index()
+    c := load_config()
+    drop_stale_instances(db, c)
+    for _, inst := range c.instances { sync_instance(db, inst) }
+    sqlite_close(db)
+    write_file(cache_dir() + "/syncing", "")
+}

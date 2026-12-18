@@ -1,0 +1,78 @@
+type Row struct {
+    inst    string
+    id      string
+    title   string
+    vis     string
+    updated int
+    body    int
+}
+
+type Note struct {
+    inst string
+    note string
+}
+
+type Hit struct {
+    inst     string
+    id       string
+    title    string
+    vis      string
+    when     int
+    count    int
+    body     int
+    snippets []string
+    url      string
+    get      string
+}
+
+type Reply struct {
+    error   string
+    syncing bool
+    total   int
+    notes   []Note
+    hits    []Hit
+}
+
+func shq(s) (q) { q = "'" + replace(s, "'", "'\\''") + "'" }
+
+// Newest first. An empty pattern lists the most recently updated artifacts.
+func search(pattern, instance, vis) (r) {
+    r = Reply{error: "", syncing: read_file(cache_dir() + "/syncing") != "", total: 0, notes: []Note{}, hits: []Hit{}}
+    counts := make(map[string]int)
+    textdir := cache_dir() + "/text"
+    if pattern != "" {
+        code, out, err := exec("rg -i --no-config --count-matches --with-filename -e " + shq(pattern) + " " + shq(textdir))
+        if code > 1 {
+            r.error = err
+            return
+        }
+        for _, line := range split(out, "\n") {
+            c := index(line, ".txt:")
+            if c < 0 { continue }
+            counts[substr(line, len(textdir) + 1, c)] = parse_int(substr(line, c + 5, len(line)))
+        }
+    }
+    db := open_index()
+    rows := parse(sqlite_query(db, "SELECT * FROM d ORDER BY updated DESC"), []Row{})
+    r.notes = parse(sqlite_query(db, "SELECT inst, note FROM st WHERE note != ''"), []Note{})
+    sqlite_close(db)
+    for _, m := range rows {
+        if instance != "" && m.inst != instance { continue }
+        if vis != "" && m.vis != vis { continue }
+        key := text_name(m.inst, m.id)
+        if pattern != "" && !has(counts, key) { continue }
+        r.total = r.total + 1
+        if len(r.hits) >= 100 { continue }
+        h := Hit{inst: m.inst, id: m.id, title: m.title, vis: m.vis, when: m.updated, count: 0, body: m.body, snippets: []string{}, url: m.inst + "/a/" + m.id, get: "HART_URL=" + shq(m.inst) + " hart get " + shq(m.id) + " --html"}
+        if pattern != "" {
+            h.count = counts[key]
+            code, out, _ := exec("rg -i --no-config -o -N --no-filename -m 3 -e " + shq(".{0,70}(?:" + pattern + ").{0,90}") + " " + shq(text_path(m.inst, m.id)) + " | head -n 3")
+            if code == 0 {
+                for _, l := range split(out, "\n") {
+                    if trim(l) != "" { h.snippets = append(h.snippets, trim(l)) }
+                }
+            }
+        }
+        r.hits = append(r.hits, h)
+    }
+}

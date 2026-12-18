@@ -1,0 +1,140 @@
+func version() (v) { v = "0.1.0" }
+
+type Shown struct {
+    url    string
+    admin  bool
+    owners int
+}
+
+type AddReq struct {
+    url   string
+    admin string
+    keys  string
+}
+
+func shown() (out) {
+    out = []Shown{}
+    c := load_config()
+    for _, i := range c.instances {
+        creds := keys_for(i)
+        out = append(out, Shown{url: i.url, admin: i.admin != "", owners: len(keys(creds))})
+    }
+}
+
+// Add or update an instance. keys: one "owner=key" per line.
+func add_instance(a) (err) {
+    err = ""
+    url := trim_url(a.url)
+    if !has_prefix(url, "https://") && !has_prefix(url, "http://") { return "the address must start with https://" }
+    keys := []Key{}
+    for _, line := range split(a.keys, "\n") {
+        eq := index(line, "=")
+        if eq > 0 { keys = append(keys, Key{owner: trim(substr(line, 0, eq)), key: trim(substr(line, eq + 1, len(line)))}) }
+    }
+    if (len(keys) > 0 || a.admin != "") && !safe_url(url) { return "credentials need https" }
+    c := load_config()
+    next := []Instance{}
+    for _, i := range c.instances {
+        if i.url != url { next = append(next, i) }
+    }
+    next = append(next, Instance{url: url, admin: trim(a.admin), keys: keys})
+    save_config(Config{instances: next})
+}
+
+func remove_instance(url) {
+    c := load_config()
+    next := []Instance{}
+    for _, i := range c.instances {
+        if i.url != url { next = append(next, i) }
+    }
+    save_config(Config{instances: next})
+}
+
+// Open only artifact pages of a configured instance.
+func open_page(u) {
+    c := load_config()
+    for _, i := range c.instances {
+        if has_prefix(u, i.url + "/a/") {
+            system("xdg-open " + shq(u) + " >/dev/null 2>&1 &")
+            return
+        }
+    }
+}
+
+func handle(req, token) (res) {
+    path := req.path
+    q := index(path, "?")
+    if q >= 0 { path = substr(path, 0, q) }
+    if path == "/host.js" { return ok_bytes("text/javascript; charset=utf-8", base64_decode_bytes(asset_js())) }
+    if path == "/app.wasm" { return ok_wasm(base64_decode_bytes(asset_wasm())) }
+    // everything that shows cached pages needs the per-launch token
+    if query(req, "t") != token { return not_found() }
+    if path == "/" { return ok_bytes("text/html; charset=utf-8", base64_decode_bytes(asset_html())) }
+    if path == "/api/search" { return ok_json(json(search(query(req, "q"), query(req, "inst"), query(req, "vis")))) }
+    if path == "/api/instances" { return ok_json(json(shown())) }
+    if path == "/api/open" {
+        open_page(query(req, "u"))
+        return ok_json("{}")
+    }
+    if path == "/api/sync" {
+        go run_sync()
+        return ok_json("{}")
+    }
+    if path == "/api/add" && req.method == "POST" {
+        err := add_instance(parse(req.body, AddReq{}))
+        if err == "" { go run_sync() }
+        return ok_json("{\"error\":" + json(err) + "}")
+    }
+    if path == "/api/remove" && req.method == "POST" {
+        a := parse(req.body, AddReq{})
+        remove_instance(a.url)
+        go run_sync()
+        return ok_json("{}")
+    }
+    return not_found()
+}
+
+func accept_loop(server, token) {
+    for {
+        conn := accept(server)
+        go machweb_conn(conn, func(req) { return handle(req, token) })
+    }
+}
+
+func main() {
+    if len(args()) > 1 && args()[1] == "--version" {
+        println(version())
+        return
+    }
+    if len(args()) > 1 && args()[1] == "--help" {
+        println("find-hart " + version() + " - search hart artifacts across instances\n\n  find-hart            open the window\n  find-hart <regex>    open with the search filled in\n  find-hart sync       update the local copy and exit\n  find-hart --version")
+        return
+    }
+    system("umask 077; mkdir -p " + shq(cache_dir() + "/text") + " " + shq(home() + "/.config/find-hart") + "; chmod 700 " + shq(cache_dir()))
+    if len(args()) > 1 && args()[1] == "sync" {
+        run_sync()
+        return
+    }
+    _, uuid, _ := exec("cat /proc/sys/kernel/random/uuid /proc/sys/kernel/random/uuid")
+    token := sha256(uuid)
+    port := 0
+    server := -1
+    tries := 0
+    while server < 0 && tries < 20 {
+        port = 47900 + (now_ms() + tries * 37) % 700
+        server = listen_on("127.0.0.1", port)
+        tries = tries + 1
+    }
+    if server < 0 { exit(1) }
+    write_file(cache_dir() + "/syncing", "")
+    go accept_loop(server, token)
+    go run_sync()
+    url := "http://127.0.0.1:" + str(port) + "/?t=" + token
+    if len(args()) > 1 { url = url + "&q=" + url_encode(args()[1]) }
+    exit(fas_window(url, "Find hart"))
+}
+
+extern "gtk" {
+    header "fas_webview.h"
+    fn fas_window(string, string) int
+}
