@@ -55,7 +55,9 @@ word is a case-insensitive regex. Quote a phrase to keep it together:
   shows it once. Hart keeps only a hash, so an old password cannot be recovered.
   Owners that have a key also need that key.
 
-`find-hart sync` updates the local copy without opening a window.
+`find-hart sync` updates the local copy without opening a window, and
+`find-hart search <words> [--instance URL] [--vis public|unlisted|private|team]`
+prints the matches as JSON.
 
 ## Your data
 

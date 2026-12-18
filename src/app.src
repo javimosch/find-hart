@@ -1,4 +1,4 @@
-func version() (v) { v = "0.1.0" }
+func version() (v) { v = "0.2.0" }
 
 type Shown struct {
     url    string
@@ -124,12 +124,34 @@ func main() {
         return
     }
     if len(args()) > 1 && args()[1] == "--help" {
-        println("find-hart " + version() + " - search hart artifacts across instances\n\n  find-hart            open the window\n  find-hart <regex>    open with the search filled in\n  find-hart sync       update the local copy and exit\n  find-hart --version")
+        println("find-hart " + version() + " - search hart artifacts across instances\n\n  find-hart            open the window\n  find-hart <regex>    open with the search filled in\n  find-hart sync       update the local copy and exit\n  find-hart search <words> [--instance URL] [--vis public|unlisted|private|team]   print matches as JSON, no window\n  find-hart --version")
         return
     }
     system("umask 077; mkdir -p " + shq(cache_dir() + "/text") + " " + shq(home() + "/.config/find-hart") + "; chmod 700 " + shq(cache_dir()))
     if len(args()) > 1 && args()[1] == "sync" {
         run_sync()
+        return
+    }
+    if len(args()) > 1 && args()[1] == "search" {
+        words := []string{}
+        inst := ""
+        vis := ""
+        i := 2
+        while i < len(args()) {
+            if args()[i] == "--instance" && i + 1 < len(args()) {
+                inst = args()[i + 1]
+                i = i + 1
+            } else {
+                if args()[i] == "--vis" && i + 1 < len(args()) {
+                    vis = args()[i + 1]
+                    i = i + 1
+                } else {
+                    words = append(words, args()[i])
+                }
+            }
+            i = i + 1
+        }
+        println(json(search(join(words, " "), inst, vis)))
         return
     }
     _, uuid, _ := exec("cat /proc/sys/kernel/random/uuid /proc/sys/kernel/random/uuid")
