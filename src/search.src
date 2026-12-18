@@ -56,6 +56,11 @@ func search(pattern, instance, vis) (r) {
     rows := parse(sqlite_query(db, "SELECT * FROM d ORDER BY updated DESC"), []Row{})
     r.notes = parse(sqlite_query(db, "SELECT inst, note FROM st WHERE note != ''"), []Note{})
     sqlite_close(db)
+    // say what an empty result cannot: some pages were never listed to us
+    conf := load_config()
+    for _, i := range conf.instances {
+        if i.admin == "" { r.notes = append(r.notes, Note{inst: i.url, note: "no admin token, so unlisted pages of owners without a key are not searched"}) }
+    }
     for _, m := range rows {
         if instance != "" && m.inst != instance { continue }
         if vis != "" && m.vis != vis { continue }
