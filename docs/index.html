@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>find-hart — search all your hart instances</title>
+<meta name="description" content="A Linux desktop app that searches the artifacts of all your hart instances from one window.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website"><meta property="og:title" content="find-hart">
+<meta property="og:description" content="Search the artifacts of all your hart instances from one window.">
+<meta property="og:url" content="https://javimosch.github.io/find-hart/">
+<meta property="og:image" content="https://javimosch.github.io/find-hart/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{color-scheme:dark;--bg:#111418;--card:#1a1f26;--line:#2a313b;--mut:#98a2b0;--fg:#e6e9ee;--acc:#6ea8fe}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
+main,nav,footer{max-width:960px;margin:0 auto;padding:0 20px}a{color:var(--acc)}
+nav{display:flex;gap:18px;align-items:center;padding-top:16px;padding-bottom:16px;flex-wrap:wrap}nav b{margin-right:auto;display:flex;gap:8px;align-items:center}
+.hero{text-align:center;padding:40px 0 24px}h1{font-size:clamp(30px,6vw,48px);line-height:1.15;margin:16px 0}
+.hero p{color:var(--mut);max-width:640px;margin:0 auto 22px;font-size:18px}
+.btn{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:10px 18px;margin:4px;text-decoration:none;color:var(--fg)}
+.btn.main{background:var(--acc);border-color:var(--acc);color:#0b0e12;font-weight:600}
+figure{margin:28px 0}figure img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px}
+figcaption{color:var(--mut);font-size:14px;margin-top:8px;text-align:center}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}.card h3{margin:0 0 6px;font-size:16px}.card p{margin:0;color:var(--mut);font-size:14px}
+pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto;font-size:14px}
+h2{margin-top:44px}.warn{border-left:3px solid #e59a6f;padding:4px 14px;color:var(--mut)}
+footer{color:var(--mut);font-size:14px;padding-top:30px;padding-bottom:30px}
+</style></head><body>
+<nav><b><img src="favicon.svg" width="24" height="24" alt="">find-hart</b><a href="#see">Screens</a><a href="#install">Install</a><a href="#limits">Limits</a><a href="https://github.com/javimosch/machin-hart">hart</a><a href="https://github.com/javimosch/find-hart">GitHub</a></nav>
+<main>
+<section class="hero"><img src="icon.svg" width="104" height="104" alt="">
+<h1>Where did I publish that?</h1>
+<p>A small Linux desktop app that searches the artifacts of all your <a href="https://github.com/javimosch/machin-hart">hart</a> instances from one window.</p>
+<a class="btn main" href="#install">Install</a><a class="btn" href="https://github.com/javimosch/find-hart">Source on GitHub</a></section>
+<section id="see">
+<figure><img src="search.png" width="1000" height="640" alt="Results from two instances for the words webhook subscribers"><figcaption>Words match separately, across instances. All pages in these screenshots are invented demo data.</figcaption></figure>
+<figure><img src="preview.png" width="1000" height="360" alt="A page previewed inside the app"><figcaption>Preview a page, private ones included, without typing its password.</figcaption></figure>
+<figure><img src="recent.png" width="1000" height="720" alt="Recently updated artifacts"><figcaption>An empty search box lists what changed recently.</figcaption></figure>
+</section>
+<h2>What you get</h2>
+<div class="cards">
+<div class="card"><h3>Many instances</h3><p>hart.intrane.fr by default; add your own with owner keys or an admin token.</p></div>
+<div class="card"><h3>Real text search</h3><p>Words or regexes, all must match, newest first.</p></div>
+<div class="card"><h3>Act on results</h3><p>Open, copy the URL or the <code>hart get</code> command, preview, or reset a private page's password.</p></div>
+<div class="card"><h3>A hart sidecar</h3><p>Reads hart's HTTP API (v0.9.0+). One native binary, written in <a href="https://github.com/javimosch/machin">machin</a>.</p></div>
+</div>
+<h2 id="install">Install</h2>
+<p>Linux x86_64, Ubuntu 22.04 or newer.</p>
+<pre>sudo apt install ripgrep libwebkit2gtk-4.1-0 libgtk-3-0 libsqlite3-0 libssl3
+curl -fsSL https://github.com/javimosch/find-hart/releases/latest/download/get.sh | sh</pre>
+<h2 id="limits">Limits</h2>
+<p class="warn">Early software, used daily on one machine only.</p>
+<ul>
+<li>Search covers visible page text, not scripts.</li>
+<li>Without an admin token, at most the newest 1000 public pages per instance.</li>
+<li>Only the 100 newest matches are shown.</li>
+<li>It keeps a text copy of listed pages, private ones included, in <code>~/.cache/find-hart</code>, readable by your user only.</li>
+</ul>
+</main>
+<footer>MIT license.</footer>
+</body></html>

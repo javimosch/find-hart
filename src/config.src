@@ -29,7 +29,7 @@ func trim_url(u) (s) {
 
 // Credentials travel only over https, or to this machine.
 func safe_url(u) (ok) {
-    ok = has_prefix(u, "https://") || has_prefix(u, "http://127.0.0.1") || has_prefix(u, "http://localhost")
+    ok = has_prefix(u, "https://") || regex_match(u, "^http://(127\\.0\\.0\\.1|localhost)(:[0-9]+)?(/[^@]*)?$")
 }
 
 func load_config() (c) {
