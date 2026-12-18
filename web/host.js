@@ -9,7 +9,8 @@ function decorate() {
   for (const t of document.querySelectorAll('time')) t.textContent = new Date(t.dataset.ts * 1000).toLocaleString();
   const q = $('q').value;
   let re;
-  try { re = q && new RegExp(q, 'gi'); } catch { return; }
+  const words = (q.match(/"[^"]+"|[^\s"]+/g) || []).map(w => w.replace(/"/g, ''));
+  try { re = words.length && new RegExp(words.map(w => '(?:' + w + ')').join('|'), 'gi'); } catch { return; }
   if (!re) return;
   for (const el of document.querySelectorAll('.snip, h2')) {
     const text = el.textContent, out = [];

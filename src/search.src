@@ -36,22 +36,49 @@ type Reply struct {
 
 func shq(s) (q) { q = "'" + replace(s, "'", "'\\''") + "'" }
 
+// Words are separate regexes that must all appear, in any order; "quotes" keep
+// a phrase (spaces included) together.
+func terms(pattern) (t) {
+    t = []string{}
+    quoted := false
+    for _, chunk := range split(pattern, "\"") {
+        if quoted {
+            if chunk != "" { t = append(t, chunk) }
+        } else {
+            for _, w := range split(chunk, " ") {
+                if w != "" { t = append(t, w) }
+            }
+        }
+        quoted = !quoted
+    }
+}
+
 // Newest first. An empty pattern lists the most recently updated artifacts.
 func search(pattern, instance, vis) (r) {
     r = Reply{error: "", syncing: read_file(cache_dir() + "/syncing") != "", total: 0, notes: []Note{}, hits: []Hit{}}
     counts := make(map[string]int)
     textdir := cache_dir() + "/text"
-    if pattern != "" {
-        code, out, err := exec("rg -i --no-config --count-matches --with-filename -e " + shq(pattern) + " " + shq(textdir))
+    words := terms(pattern)
+    any := ""
+    n := 0
+    for _, w := range words {
+        code, out, err := exec("rg -i --no-config --count-matches --with-filename -e " + shq(w) + " " + shq(textdir))
         if code > 1 {
             r.error = err
             return
         }
+        found := make(map[string]int)
         for _, line := range split(out, "\n") {
             c := index(line, ".txt:")
             if c < 0 { continue }
-            counts[substr(line, len(textdir) + 1, c)] = parse_int(substr(line, c + 5, len(line)))
+            name := substr(line, len(textdir) + 1, c)
+            // keep only files that matched every earlier word too
+            if n == 0 || has(counts, name) { found[name] = counts[name] + parse_int(substr(line, c + 5, len(line))) }
         }
+        counts = found
+        if n > 0 { any = any + "|" }
+        any = any + "(?:" + w + ")"
+        n = n + 1
     }
     db := open_index()
     rows := parse(sqlite_query(db, "SELECT * FROM d ORDER BY updated DESC"), []Row{})
@@ -68,13 +95,13 @@ func search(pattern, instance, vis) (r) {
         if instance != "" && m.inst != instance { continue }
         if vis != "" && m.vis != vis { continue }
         key := text_name(m.inst, m.id)
-        if pattern != "" && !has(counts, key) { continue }
+        if len(words) > 0 && !has(counts, key) { continue }
         r.total = r.total + 1
         if len(r.hits) >= 100 { continue }
         h := Hit{inst: m.inst, id: m.id, title: m.title, vis: m.vis, when: m.updated, count: 0, body: m.body, admin: has(admins, m.inst), snippets: []string{}, url: m.inst + "/a/" + m.id, get: "HART_URL=" + shq(m.inst) + " hart get " + shq(m.id) + " --html"}
-        if pattern != "" {
+        if len(words) > 0 {
             h.count = counts[key]
-            code, out, _ := exec("rg -i --no-config -o -N --no-filename -m 3 -e " + shq(".{0,70}(?:" + pattern + ").{0,90}") + " " + shq(text_path(m.inst, m.id)) + " | head -n 3")
+            code, out, _ := exec("rg -i --no-config -o -N --no-filename -m 3 -e " + shq(".{0,70}(?:" + any + ").{0,90}") + " " + shq(text_path(m.inst, m.id)) + " | head -n 3")
             if code == 0 {
                 for _, l := range split(out, "\n") {
                     if trim(l) != "" { h.snippets = append(h.snippets, trim(l)) }

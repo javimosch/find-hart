@@ -7,6 +7,12 @@ A small Linux desktop app: regex-search the artifacts of several
 
 Needs `machin`, `zig`, `rg`, `libwebkit2gtk-4.1-dev`, `libsqlite3-dev`, `libssl-dev`.
 
+## Searching
+
+Words are matched separately, in any order, and all of them must appear:
+`subscribers vdb`. Each word is a case-insensitive regex. Quote a phrase to keep
+it together: `"weekly report"`.
+
 ## What it can see
 
 `https://hart.intrane.fr` is configured by default. Add others under **Instances**.
