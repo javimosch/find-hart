@@ -13,7 +13,7 @@ for name, path in (("asset_html", "web/index.html"), ("asset_js", "web/host.js")
     out.append('func %s() (s) { s = "%s" }\n' % (name, data))
 open("build/assets.src", "w").write("\n".join(out))
 P
-machin encode vend/machweb.src src/config.src src/sync.src src/search.src src/app.src build/assets.src > build/app.mfl
+machin encode vend/machweb.src src/config.src src/sync.src src/search.src src/act.src src/app.src build/assets.src > build/app.mfl
 args=""
 for f in $(pkg-config --cflags webkit2gtk-4.1); do args="$args --cflags $f"; done
 for f in $(pkg-config --libs webkit2gtk-4.1); do args="$args --ldflags $f"; done

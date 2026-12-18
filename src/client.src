@@ -13,6 +13,7 @@ type Hit struct {
     when     int
     count    int
     body     int
+    admin    bool
     snippets []string
     url      string
     get      string
@@ -37,7 +38,11 @@ func card(h) (s) {
     s = s + "</header><h2>" + esc(h.title) + "</h2>"
     if h.body == 0 { s = s + "<p class=\"snip\">Title only: no key to read this page.</p>" }
     for _, line := range h.snippets { s = s + "<p class=\"snip\">" + esc(line) + "</p>" }
-    s = s + "<footer><code class=\"cmd\">" + esc(h.url) + "</code><button data-open=\"" + esc(h.url) + "\">Open</button><button data-copy=\"" + esc(h.url) + "\">Copy URL</button><button data-copy=\"" + esc(h.get) + "\">Copy hart get</button></footer></article>"
+    s = s + "<footer><code class=\"cmd\">" + esc(h.url) + "</code><button data-open=\"" + esc(h.url) + "\">Open</button><button data-copy=\"" + esc(h.url) + "\">Copy URL</button><button data-copy=\"" + esc(h.get) + "\">Copy hart get</button>"
+    which := "data-inst=\"" + esc(h.inst) + "\" data-id=\"" + esc(h.id) + "\""
+    s = s + "<button data-act=\"preview\" " + which + ">Preview</button>"
+    if h.vis == "private" && h.admin { s = s + "<button data-act=\"reset\" " + which + ">Reset password</button>" }
+    s = s + "</footer></article>"
 }
 
 export func alloc_export(n) (p) { p = alloc(n) }

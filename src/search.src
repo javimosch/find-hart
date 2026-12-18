@@ -20,6 +20,7 @@ type Hit struct {
     when     int
     count    int
     body     int
+    admin    bool
     snippets []string
     url      string
     get      string
@@ -58,7 +59,9 @@ func search(pattern, instance, vis) (r) {
     sqlite_close(db)
     // say what an empty result cannot: some pages were never listed to us
     conf := load_config()
+    admins := make(map[string]int)
     for _, i := range conf.instances {
+        if i.admin != "" { admins[i.url] = 1 }
         if i.admin == "" { r.notes = append(r.notes, Note{inst: i.url, note: "no admin token, so unlisted pages of owners without a key are not searched"}) }
     }
     for _, m := range rows {
@@ -68,7 +71,7 @@ func search(pattern, instance, vis) (r) {
         if pattern != "" && !has(counts, key) { continue }
         r.total = r.total + 1
         if len(r.hits) >= 100 { continue }
-        h := Hit{inst: m.inst, id: m.id, title: m.title, vis: m.vis, when: m.updated, count: 0, body: m.body, snippets: []string{}, url: m.inst + "/a/" + m.id, get: "HART_URL=" + shq(m.inst) + " hart get " + shq(m.id) + " --html"}
+        h := Hit{inst: m.inst, id: m.id, title: m.title, vis: m.vis, when: m.updated, count: 0, body: m.body, admin: has(admins, m.inst), snippets: []string{}, url: m.inst + "/a/" + m.id, get: "HART_URL=" + shq(m.inst) + " hart get " + shq(m.id) + " --html"}
         if pattern != "" {
             h.count = counts[key]
             code, out, _ := exec("rg -i --no-config -o -N --no-filename -m 3 -e " + shq(".{0,70}(?:" + pattern + ").{0,90}") + " " + shq(text_path(m.inst, m.id)) + " | head -n 3")

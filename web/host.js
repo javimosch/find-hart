@@ -75,7 +75,49 @@ $('add').addEventListener('submit', async e => {
   setTimeout(search, 500);
 });
 $('refresh').addEventListener('click', async () => { await api('sync'); setTimeout(search, 500); });
-document.addEventListener('click', e => {
+function closeViewer() { $('viewer').hidden = true; $('frame').src = 'about:blank'; }
+$('vclose').addEventListener('click', closeViewer);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeViewer(); });
+
+function copyText(value) {
+  const a = document.createElement('textarea');
+  a.value = value; ($('reset').open ? $('reset') : document.body).appendChild(a); a.select();
+  const ok = document.execCommand('copy');
+  a.remove();
+  return ok;
+}
+
+let target;
+function askReset(inst, id) {
+  target = { url: inst, id };
+  $('rtext').textContent = 'Reset the password of ' + id + ' on ' + inst + '? The old password stops working for everyone who has it. A script that publishes this page with the old password will set it back.';
+  $('rpass').hidden = $('rcopy').hidden = true;
+  $('rdo').hidden = false;
+  $('rclose').textContent = 'Cancel';
+  $('reset').showModal();
+}
+$('rdo').addEventListener('click', async () => {
+  $('rdo').hidden = true;
+  const out = await (await api('reset', '', target)).json();
+  $('rtext').textContent = out.error ? 'Not reset: ' + out.error : 'New password for ' + target.id + '. It is shown only now: copy it before closing.';
+  $('rpass').textContent = out.password;
+  $('rpass').hidden = $('rcopy').hidden = !!out.error;
+  $('rclose').textContent = 'Close';
+});
+$('rcopy').addEventListener('click', () => { $('rcopy').textContent = copyText($('rpass').textContent) ? 'Copied' : 'Select and Ctrl+C'; });
+$('reset').addEventListener('close', () => { $('rpass').textContent = ''; $('rcopy').textContent = 'Copy password'; });
+$('rclose').addEventListener('click', () => $('reset').close());
+
+document.addEventListener('click', async e => {
+  const d = e.target.dataset || {};
+  if (d.act === 'reset') { askReset(d.inst, d.id); return; }
+  if (d.act === 'preview') {
+    const out = await (await api('preview', '&inst=' + encodeURIComponent(d.inst) + '&id=' + encodeURIComponent(d.id))).json();
+    $('vtitle').textContent = d.inst + ' · ' + d.id;
+    $('frame').src = out.src;
+    $('viewer').hidden = false;
+    return;
+  }
   const open = e.target.dataset && e.target.dataset.open;
   if (open) { api('open', '&u=' + encodeURIComponent(open)); return; }
   const text = e.target.dataset && e.target.dataset.copy;

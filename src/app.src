@@ -67,6 +67,12 @@ func handle(req, token) (res) {
     if q >= 0 { path = substr(path, 0, q) }
     if path == "/host.js" { return ok_bytes("text/javascript; charset=utf-8", base64_decode_bytes(asset_js())) }
     if path == "/app.wasm" { return ok_wasm(base64_decode_bytes(asset_wasm())) }
+    if path == "/preview" {
+        inst := query(req, "inst")
+        id := query(req, "id")
+        if query(req, "k") != preview_sig(token, inst, id) { return not_found() }
+        return preview_page(inst, id)
+    }
     // everything that shows cached pages needs the per-launch token
     if query(req, "t") != token { return not_found() }
     if path == "/" { return ok_bytes("text/html; charset=utf-8", base64_decode_bytes(asset_html())) }
@@ -75,6 +81,17 @@ func handle(req, token) (res) {
     if path == "/api/open" {
         open_page(query(req, "u"))
         return ok_json("{}")
+    }
+    if path == "/api/preview" {
+        inst := query(req, "inst")
+        id := query(req, "id")
+        src := "/preview?inst=" + url_encode(inst) + "&id=" + url_encode(id) + "&k=" + preview_sig(token, inst, id)
+        return ok_json("{\"src\":" + json(src) + "}")
+    }
+    if path == "/api/reset" && req.method == "POST" {
+        t := parse(req.body, Target{})
+        password, err := reset_password(t.url, t.id)
+        return ok_json("{\"password\":" + json(password) + ",\"error\":" + json(err) + "}")
     }
     if path == "/api/sync" {
         go run_sync()

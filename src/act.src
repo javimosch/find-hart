@@ -1,0 +1,74 @@
+// Preview a page inside the app, and reset a private page's password.
+
+type Page struct {
+    format string
+    html   string
+}
+
+type Target struct {
+    url string
+    id  string
+}
+
+type Found struct {
+    vis string
+}
+
+func instance_of(url) (inst, ok) {
+    inst = Instance{url: "", admin: "", keys: []Key{}}
+    ok = false
+    conf := load_config()
+    for _, i := range conf.instances {
+        if i.url == url {
+            inst = i
+            ok = true
+        }
+    }
+}
+
+// visibility of a page we have actually listed, "" if unknown
+func known_vis(url, id) (vis) {
+    vis = ""
+    db := open_index()
+    rows := parse(sqlite_query(db, "SELECT vis FROM d WHERE inst=? AND id=?", []string{url, id}), []Found{})
+    sqlite_close(db)
+    if len(rows) == 1 { vis = rows[0].vis }
+}
+
+// The preview address is only good for the page it names.
+func preview_sig(token, url, id) (k) { k = sha256(token + "|" + url + "|" + id) }
+
+// A page is someone else's HTML: opaque origin, no network, no way to reach the app.
+func preview_page(url, id) (res) {
+    inst, ok := instance_of(url)
+    if !ok || known_vis(url, id) == "" { return not_found() }
+    owner := substr(id, 0, index(id, "/"))
+    body, why := fetch(url + "/v1/artifacts/" + id + "/html", cred_headers(inst, keys_for(inst), owner))
+    if why != "" { return ok_text("Cannot load this page: " + why) }
+    page := parse(body, Page{})
+    if page.format == "html" {
+        res = ok_html(page.html)
+    } else {
+        res = ok_text(page.html)
+    }
+    res = with_header(res, "Content-Security-Policy", "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; font-src data:")
+    res = with_header(res, "Cache-Control", "no-store")
+}
+
+// -> (new password, error). The password is shown once and never stored here.
+func reset_password(url, id) (password, err) {
+    password = ""
+    err = ""
+    inst, ok := instance_of(url)
+    if !ok || inst.admin == "" || !safe_url(url) { return "", "needs an admin token for this instance" }
+    if known_vis(url, id) != "private" { return "", "only private pages have a password to reset" }
+    _, uuid, _ := exec("cat /proc/sys/kernel/random/uuid")
+    fresh := replace(trim(uuid), "-", "")
+    if len(fresh) != 32 { return "", "could not generate a password" }
+    owner := substr(id, 0, index(id, "/"))
+    status, resp, neterr := http_request("POST", url + "/v1/visibility?id=" + url_encode(id) + "&visibility=private&read_key=" + fresh, cred_headers(inst, keys_for(inst), owner), "")
+    if neterr != "" { return "", "cannot reach the instance (" + neterr + ")" }
+    if status == 403 { return "", "hart refused: this owner has a key that find-hart does not hold" }
+    if status != 200 { return "", "hart answered HTTP " + str(status) }
+    password = fresh
+}

@@ -18,6 +18,10 @@ footer{display:flex;gap:8px;align-items:center;margin-top:8px}
 textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 10px;width:100%;order:3}
 #list{list-style:none;padding:0}#list li{display:flex;gap:10px;margin:4px 0;align-items:center}#list span{color:var(--mut);flex:1}
 b.public{color:#6fd3b0}b.unlisted{color:#e5c36f}b.private,b.team{color:#e59a6f}
+#viewer{position:fixed;inset:0;z-index:5;background:var(--bg);display:flex;flex-direction:column}#viewer[hidden]{display:none}
+#viewer header{padding:8px 16px;justify-content:space-between;align-items:center}#frame{flex:1;border:0;background:#fff}
+dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;max-width:520px}menu{display:flex;gap:8px;justify-content:flex-end;padding:0}
+dialog .cmd:not([hidden]){display:block}
 </style></head><body>
 <nav>
   <input id="q" placeholder="Regex to find (case-insensitive) — empty shows recently updated" autofocus spellcheck="false">
@@ -36,6 +40,15 @@ b.public{color:#6fd3b0}b.unlisted{color:#e5c36f}b.private,b.team{color:#e59a6f}
     <button>Add or update</button>
   </form>
 </section>
+<div id="viewer" hidden>
+  <header><code id="vtitle"></code><button id="vclose">Close (Esc)</button></header>
+  <iframe id="frame" sandbox="allow-scripts"></iframe>
+</div>
+<dialog id="reset">
+  <p id="rtext"></p>
+  <code id="rpass" class="cmd" hidden></code>
+  <menu><button id="rdo">Reset password</button><button id="rcopy" hidden>Copy password</button><button id="rclose" autofocus>Cancel</button></menu>
+</dialog>
 <main id="results"></main>
 <script src="/host.js"></script>
 </body></html>
